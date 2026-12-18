@@ -6,8 +6,8 @@ info:
     Включает 25 эндпоинтов системы бронирования, middleware 403 FORBIDDEN и 429
     TOO MANY REQUESTS, а также эндпоинт ЛР № 3.
 servers:
-  - url: http://localhost:3000
-    description: Локальный сервер разработки
+  - url: /
+    description: Текущий сервер (Render / Localhost)
 components:
   schemas:
     ErrorResponse:

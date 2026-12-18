@@ -125,7 +125,8 @@ app.use(errorHandler);
 async function start() {
   try {
     await getPool();
-    console.log('Успешное подключение к Microsoft SQL Server (BanyaSaunaDB)');
+    console.log('Успешное подключение к базе данных (' + (process.env.DATABASE_URL ? 'PostgreSQL / Render' : 'MS SQL Server') + ')');
+
     app.listen(PORT, () => {
       console.log('Сервер запущен: http://localhost:' + PORT);
       console.log('Swagger UI:      http://localhost:' + PORT + '/api-docs');
