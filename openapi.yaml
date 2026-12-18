@@ -1,0 +1,1626 @@
+openapi: 3.0.3
+info:
+  title: ИС «Баня и Сауна» — REST API
+  version: 1.0.0
+  description: Серверное ПО по ТЗ и архитектуре (Лабораторная работа № 4).
+    Включает 25 эндпоинтов системы бронирования, middleware 403 FORBIDDEN и 429
+    TOO MANY REQUESTS, а также эндпоинт ЛР № 3.
+servers:
+  - url: http://localhost:3000
+    description: Локальный сервер разработки
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: Машинный код ошибки
+              example: FORBIDDEN
+            message:
+              type: string
+              description: Пояснение ошибки на русском языке
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: 1. Вход в учётную запись
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  description: Email пользователя
+                  example: admin@banya.example
+                password:
+                  type: string
+                  description: Пароль
+                  example: Admin12345!
+      responses:
+        "200":
+          description: Успешный вход
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      userId:
+                        type: string
+                        format: uuid
+                      email:
+                        type: string
+                      fullName:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - USER
+                          - OPERATOR
+                          - ADMIN
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: ALREADY_AUTHENTICATED / EMAIL_NOT_CONFIRMED / ACCOUNT_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: 2. Регистрация нового пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - fullName
+              properties:
+                email:
+                  type: string
+                  description: Уникальный email
+                password:
+                  type: string
+                  description: Пароль (8-128 символов, буква и цифра)
+                fullName:
+                  type: string
+                  description: ФИО пользователя
+                phone:
+                  type: string
+                  description: Контактный телефон
+      responses:
+        "201":
+          description: Пользователь зарегистрирован
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: ALREADY_AUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: EMAIL_ALREADY_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/confirm-email:
+    post:
+      tags:
+        - Auth
+      summary: 3. Подтверждение email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  description: Email для подтверждения
+      responses:
+        "200":
+          description: Email подтверждён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      confirmed:
+                        type: boolean
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: ALREADY_AUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: EMAIL_ALREADY_CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/password-reset:
+    post:
+      tags:
+        - Auth
+      summary: 4. Сброс (замена) пароля
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - newPassword
+              properties:
+                email:
+                  type: string
+                  description: Подтверждённый email
+                newPassword:
+                  type: string
+                  description: Новый пароль
+      responses:
+        "200":
+          description: Пароль изменён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      reset:
+                        type: boolean
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: ALREADY_AUTHENTICATED / EMAIL_NOT_CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/account:
+    get:
+      tags:
+        - Auth
+      summary: 5. Получение профиля текущей учётной записи
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      responses:
+        "200":
+          description: Данные текущего пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: ACCOUNT_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: 6. Выход из учётной записи
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      responses:
+        "200":
+          description: Выход выполнен
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      loggedOut:
+                        type: boolean
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/rooms:
+    get:
+      tags:
+        - Rooms
+      summary: 7. Список банных помещений
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - BANYA
+              - SAUNA
+          description: Тип помещения
+        - name: minCapacity
+          in: query
+          schema:
+            type: integer
+          description: Минимальная вместимость
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+          description: Максимальная цена за час
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - AVAILABLE
+              - MAINTENANCE
+              - CLOSED
+          description: Статус
+      responses:
+        "200":
+          description: Список помещений
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - Rooms
+      summary: 10. Добавление нового помещения (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - type
+                - pricePerHour
+                - capacity
+                - statusCode
+              properties:
+                name:
+                  type: string
+                  description: Название помещения
+                type:
+                  type: string
+                  enum:
+                    - BANYA
+                    - SAUNA
+                  description: Тип
+                pricePerHour:
+                  type: number
+                  description: Цена за час
+                capacity:
+                  type: integer
+                  description: Вместимость (чел.)
+                statusCode:
+                  type: string
+                  enum:
+                    - AVAILABLE
+                    - MAINTENANCE
+                    - CLOSED
+                  description: Начальный статус
+                description:
+                  type: string
+                  description: Описание
+      responses:
+        "201":
+          description: Помещение создано
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/rooms/{id}:
+    get:
+      tags:
+        - Rooms
+      summary: 8. Карточка одного помещения
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Детальная информация о помещении
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Rooms
+      summary: 11. Редактирование помещения (OPERATOR / ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                name:
+                  type: string
+                  description: Новое название (только ADMIN)
+                type:
+                  type: string
+                  enum:
+                    - BANYA
+                    - SAUNA
+                  description: Тип (только ADMIN)
+                pricePerHour:
+                  type: number
+                  description: Тариф (только ADMIN)
+                capacity:
+                  type: integer
+                  description: Вместимость (только ADMIN)
+                statusCode:
+                  type: string
+                  enum:
+                    - AVAILABLE
+                    - MAINTENANCE
+                    - CLOSED
+                  description: Статус помещения
+                description:
+                  type: string
+                  description: Описание (только ADMIN)
+      responses:
+        "200":
+          description: Помещение обновлено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ROOM_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+        - Rooms
+      summary: 12. Удаление помещения (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Помещение удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ROOM_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: ROOM_HAS_ACTIVE_BOOKINGS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/rooms/{id}/slots:
+    get:
+      tags:
+        - Rooms
+      summary: 9. Доступные временные слоты помещения на дату
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+            example: 2026-12-16
+          description: Дата (YYYY-MM-DD)
+      responses:
+        "200":
+          description: Сетка часовых слотов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ROOM_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/bookings:
+    get:
+      tags:
+        - Bookings
+      summary: 13. Список бронирований
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: status
+          in: query
+          schema:
+            type: string
+          description: Фильтр по статусу
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Фильтр по дате
+        - name: roomId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Фильтр по помещению
+      responses:
+        "200":
+          description: Список бронирований
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - Bookings
+      summary: 15. Создание нового бронирования
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - bookingDate
+                - startTime
+                - durationHours
+                - guestsCount
+              properties:
+                roomId:
+                  type: string
+                  format: uuid
+                  description: UUID помещения
+                userId:
+                  type: string
+                  format: uuid
+                  description: UUID клиента
+                bookingDate:
+                  type: string
+                  format: date
+                  description: Дата посещения
+                startTime:
+                  type: string
+                  example: 15:00
+                  description: Время начала (HH:00)
+                durationHours:
+                  type: integer
+                  description: Длительность в часах (1-24)
+                guestsCount:
+                  type: integer
+                  description: Количество гостей
+                services:
+                  type: array
+                  description: Дополнительные услуги [{serviceId, quantity}]
+                  items:
+                    type: object
+      responses:
+        "201":
+          description: Бронирование создано
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ROOM_NOT_FOUND / SERVICE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: ROOM_UNAVAILABLE / SLOT_ALREADY_BOOKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/bookings/{id}:
+    get:
+      tags:
+        - Bookings
+      summary: 14. Детали одного бронирования
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Объект бронирования и услуги
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Bookings
+      summary: 16. Изменение параметров или статуса бронирования
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                bookingDate:
+                  type: string
+                  format: date
+                  description: Новая дата
+                startTime:
+                  type: string
+                  description: Новое время начала
+                durationHours:
+                  type: integer
+                  description: Новая длительность
+                guestsCount:
+                  type: integer
+                  description: Новое число гостей
+                statusCode:
+                  type: string
+                  enum:
+                    - PENDING
+                    - CONFIRMED
+                    - REJECTED
+                    - CANCELLED
+                    - COMPLETED
+                  description: Новый статус
+      responses:
+        "200":
+          description: Бронирование обновлено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: BOOKING_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: SLOT_ALREADY_BOOKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+        - Bookings
+      summary: 17. Удаление бронирования (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Бронирование удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: BOOKING_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/users:
+    get:
+      tags:
+        - Users
+      summary: 18. Список Пользователей (клиентов)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      responses:
+        "200":
+          description: Список клиентов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/users/{id}:
+    get:
+      tags:
+        - Users
+      summary: 19. Один Пользователь (клиент)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Карточка клиента
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Users
+      summary: 20. Редактирование данных Пользователя
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                fullName:
+                  type: string
+                  description: Новое ФИО
+                phone:
+                  type: string
+                  description: Новый телефон
+                isBlocked:
+                  type: boolean
+                  description: Блокировка (только ADMIN)
+      responses:
+        "200":
+          description: Данные клиента обновлены
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/operators:
+    get:
+      tags:
+        - Operators
+      summary: 21. Список Операторов (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      responses:
+        "200":
+          description: Список операторов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - Operators
+      summary: 23. Создание Оператора (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - fullName
+              properties:
+                email:
+                  type: string
+                  description: Email оператора
+                password:
+                  type: string
+                  description: Пароль
+                fullName:
+                  type: string
+                  description: ФИО оператора
+                phone:
+                  type: string
+                  description: Телефон
+      responses:
+        "201":
+          description: Оператор создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: EMAIL_ALREADY_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/operators/{id}:
+    get:
+      tags:
+        - Operators
+      summary: 22. Один Оператор (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      responses:
+        "200":
+          description: Карточка оператора
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Operators
+      summary: 24. Редактирование Оператора (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Уникальный идентификатор (UUID)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                fullName:
+                  type: string
+                  description: ФИО
+                email:
+                  type: string
+                  description: Email
+                phone:
+                  type: string
+                  description: Телефон
+                isBlocked:
+                  type: boolean
+                  description: Статус блокировки
+      responses:
+        "200":
+          description: Данные оператора обновлены
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/statistics:
+    get:
+      tags:
+        - Statistics
+      summary: 25. Статистика загрузки помещений и выручки (ADMIN)
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 11111111-1111-4111-8111-111111111101
+          description: UUID авторизованной учётной записи
+        - name: dateFrom
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+            example: 2026-12-01
+          description: Начало периода (YYYY-MM-DD)
+        - name: dateTo
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+            example: 2026-12-31
+          description: Конец периода (YYYY-MM-DD)
+      responses:
+        "200":
+          description: Сводная статистика по выручке и загрузке
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/number-to-words:
+    post:
+      tags:
+        - Lab 3 (Variant 3)
+      summary: Перевод знакового целого числа из строки в текст прописью (ЛР № 3)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - number
+              properties:
+                number:
+                  type: string
+                  example: "-1211"
+                  description: Строка со знаковым целым числом
+      responses:
+        "200":
+          description: Число прописью
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      input:
+                        type: string
+                      words:
+                        type: string
+        "400":
+          description: VALIDATION_ERROR / EMPTY_STRING / INVALID_INTEGER_FORMAT /
+            NUMBER_OUT_OF_RANGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+tags: []
